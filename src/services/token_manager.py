@@ -11,6 +11,7 @@ from ..core.models import Token, TokenStats
 from ..core.config import config
 from .proxy_manager import ProxyManager
 from ..core.logger import debug_logger
+from .browser_pow_manager import get_browser_pow_manager, NODRIVER_AVAILABLE
 
 class TokenManager:
     """Token lifecycle manager"""
@@ -59,9 +60,26 @@ class TokenManager:
         # 转换为小写
         return format_choice.lower()
 
+    async def _get_global_cf_clearance(self) -> Optional[str]:
+        """Get global cf_clearance cookie from BrowserPowManager"""
+        if not NODRIVER_AVAILABLE:
+            return None
+        try:
+            # Use POW proxy if configured
+            pow_proxy_url = None
+            if config.pow_proxy_enabled:
+                pow_proxy_url = config.pow_proxy_url or None
+            browser_manager = await get_browser_pow_manager(pow_proxy_url)
+            if browser_manager and browser_manager.cf_clearance:
+                return browser_manager.cf_clearance
+        except Exception as e:
+            debug_logger.log_info(f"[TokenManager] Failed to get cf_clearance: {e}")
+        return None
+
     async def get_user_info(self, access_token: str, token_id: Optional[int] = None, proxy_url: Optional[str] = None) -> dict:
         """Get user info from Sora API"""
         proxy_url = await self.proxy_manager.get_proxy_url(token_id, proxy_url)
+        cf_clearance = await self._get_global_cf_clearance()
 
         async with AsyncSession() as session:
             headers = {
@@ -70,6 +88,10 @@ class TokenManager:
                 "Origin": "https://sora.chatgpt.com",
                 "Referer": "https://sora.chatgpt.com/"
             }
+            
+            # Add cf_clearance if available from browser
+            if cf_clearance:
+                headers["Cookie"] = f"cf_clearance={cf_clearance}"
 
             kwargs = {
                 "headers": headers,
@@ -111,10 +133,13 @@ class TokenManager:
         """
         print(f"🔍 开始获取订阅信息...")
         proxy_url = await self.proxy_manager.get_proxy_url(token_id, proxy_url)
+        cf_clearance = await self._get_global_cf_clearance()
 
         headers = {
             "Authorization": f"Bearer {token}"
         }
+        if cf_clearance:
+            headers["Cookie"] = f"cf_clearance={cf_clearance}"
 
         async with AsyncSession() as session:
             url = "https://sora.chatgpt.com/backend/billing/subscriptions"
@@ -175,6 +200,7 @@ class TokenManager:
     async def get_sora2_invite_code(self, access_token: str, token_id: Optional[int] = None, proxy_url: Optional[str] = None) -> dict:
         """Get Sora2 invite code"""
         proxy_url = await self.proxy_manager.get_proxy_url(token_id, proxy_url)
+        cf_clearance = await self._get_global_cf_clearance()
 
         print(f"🔍 开始获取Sora2邀请码...")
 
@@ -183,6 +209,8 @@ class TokenManager:
                 "Authorization": f"Bearer {access_token}",
                 "Accept": "application/json"
             }
+            if cf_clearance:
+                headers["Cookie"] = f"cf_clearance={cf_clearance}"
 
             kwargs = {
                 "headers": headers,
@@ -283,6 +311,7 @@ class TokenManager:
             }
         """
         proxy_url = await self.proxy_manager.get_proxy_url(token_id, proxy_url)
+        cf_clearance = await self._get_global_cf_clearance()
 
         print(f"🔍 开始获取Sora2剩余次数...")
 
@@ -292,6 +321,8 @@ class TokenManager:
                 "Accept": "application/json",
                 "User-Agent" : "Sora/1.2026.007 (Android 15; 24122RKC7C; build 2600700)"
             }
+            if cf_clearance:
+                headers["Cookie"] = f"cf_clearance={cf_clearance}"
 
             kwargs = {
                 "headers": headers,

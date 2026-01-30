@@ -60,3 +60,12 @@ call_mode = "default"
 # 常用时区：中国/新加坡 +8, 日本/韩国 +9, 印度 +5.5, 伦敦 0, 纽约 -5, 洛杉矶 -8
 timezone_offset = 8
 
+[pow_proxy]
+# POW 代理配置（用于浏览器获取 POW token）
+pow_proxy_enabled = false
+pow_proxy_url = "http://127.0.0.1:18080"  # 修改为你的代理地址
+
+[browser_pow]
+# 浏览器 POW 获取配置 (使用 Camoufox 反检测浏览器)
+# 启用后将使用常驻浏览器获取 POW token，过 Cloudflare turnstile
+headless = false

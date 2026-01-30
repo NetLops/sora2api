@@ -258,5 +258,10 @@ class Config:
             self._config["pow_proxy"] = {}
         self._config["pow_proxy"]["pow_proxy_url"] = url
 
+    @property
+    def browser_pow_headless(self) -> bool:
+        """Get browser POW headless mode setting"""
+        return self._config.get("browser_pow", {}).get("headless", True)
+
 # Global config instance
 config = Config()

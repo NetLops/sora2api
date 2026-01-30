@@ -35,6 +35,7 @@
 - 🎯 **OpenAI 兼容** - 完全兼容 OpenAI API 格式
 - 🛡️ **安全认证** - API Key 验证和权限管理
 - 📱 **Web 管理界面** - 直观的管理后台
+- 🚀 **高并发 POW** - 基于 Nodriver 反检测浏览器的 POW 获取
 
 ---
 
@@ -571,6 +572,57 @@ response = requests.post(
 for line in response.iter_lines():
     if line:
         print(line.decode("utf-8"))
+```
+
+---
+
+## 🔧 POW 获取机制
+
+### 工作原理
+
+Sora2API 使用基于 Nodriver 的常驻浏览器方案获取 POW (Proof of Work) token：
+
+> Nodriver 是 Undetected-Chromedriver 的继任者，直接与 Chrome 通信无需 WebDriver，能够绕过大多数反机器人检测系统。
+
+1. **阶段1**: 打开 `chatgpt.com` 获取 `oai-did` cookie，自动通过 Cloudflare turnstile
+2. **阶段2**: 打开 `sora.chatgpt.com` 加载 SentinelSDK，常驻等待 POW 请求
+3. **POW获取**: 每次请求调用 `SentinelSDK.token('sora_2_create_task', '<oai_did>')` 获取新 token
+
+### 安装 Nodriver
+
+```bash
+# 安装 nodriver
+pip install nodriver -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+> [!NOTE]
+> Nodriver 会自动使用系统已安装的 Chrome/Chromium 浏览器，无需额外下载浏览器。
+> 如果未安装 Nodriver，系统会自动降级使用传统 POW 方案。
+
+### 配置
+
+在 `config/setting.toml` 中配置：
+
+```toml
+[browser_pow]
+headless = true   # true: 无头模式（推荐生产环境）
+                  # false: 显示浏览器窗口（调试用）
+```
+
+### 故障恢复
+
+- **403 错误**: CF 挑战失败时，自动销毁并重新初始化浏览器
+- **400 错误**: 重新获取 POW token 并重试
+
+### 优化方案（待实现）
+
+如果单 tab 获取 POW 速度不够，可在同一浏览器开多个 tab 并发获取：
+
+```python
+# 示例：同一浏览器多 tab 并发获取
+class BrowserPowManager:
+    def __init__(self, num_tabs: int = 3):
+        self.tabs = []  # 多个 page 实例
 ```
 
 ---
