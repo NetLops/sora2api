@@ -12,10 +12,10 @@ max_poll_attempts = 600
 
 [server]
 host = "0.0.0.0"
-port = 8000
+port = 18206
 
 [debug]
-enabled = false
+enabled = true
 log_requests = true
 log_responses = true
 mask_token = true
@@ -62,10 +62,12 @@ timezone_offset = 8
 
 [pow_proxy]
 # POW 代理配置（用于浏览器获取 POW token）
-pow_proxy_enabled = false
-pow_proxy_url = "http://127.0.0.1:18080"  # 修改为你的代理地址
+pow_proxy_enabled = true
+pow_proxy_url = "http://127.0.0.1:7897"  # 修改为你的代理地址
 
 [browser_pow]
 # 浏览器 POW 获取配置 (使用 Camoufox 反检测浏览器)
 # 启用后将使用常驻浏览器获取 POW token，过 Cloudflare turnstile
 headless = false
+# 使用浏览器内 fetch() 发送 API 请求（更真实的指纹）vs curl_cffi
+browser_native_fetch_enabled = true

@@ -263,5 +263,16 @@ class Config:
         """Get browser POW headless mode setting"""
         return self._config.get("browser_pow", {}).get("headless", True)
 
+    @property
+    def browser_native_fetch_enabled(self) -> bool:
+        """Get browser native fetch enabled status (use fetch inside browser vs curl_cffi)"""
+        return self._config.get("browser_pow", {}).get("browser_native_fetch_enabled", True)
+
+    def set_browser_native_fetch_enabled(self, enabled: bool):
+        """Set browser native fetch enabled/disabled"""
+        if "browser_pow" not in self._config:
+            self._config["browser_pow"] = {}
+        self._config["browser_pow"]["browser_native_fetch_enabled"] = enabled
+
 # Global config instance
 config = Config()

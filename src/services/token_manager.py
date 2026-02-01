@@ -96,7 +96,7 @@ class TokenManager:
             kwargs = {
                 "headers": headers,
                 "timeout": 30,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:
@@ -149,7 +149,7 @@ class TokenManager:
             kwargs = {
                 "headers": headers,
                 "timeout": 30,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:
@@ -215,7 +215,7 @@ class TokenManager:
             kwargs = {
                 "headers": headers,
                 "timeout": 30,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:
@@ -327,7 +327,7 @@ class TokenManager:
             kwargs = {
                 "headers": headers,
                 "timeout": 30,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:
@@ -385,7 +385,7 @@ class TokenManager:
                 "headers": headers,
                 "json": {"username": username},
                 "timeout": 30,
-                "impersonate": "chrome"
+                "impersonate": "chrome136"
             }
 
             if proxy_url:
@@ -433,7 +433,7 @@ class TokenManager:
                 "headers": headers,
                 "json": {"username": username},
                 "timeout": 30,
-                "impersonate": "chrome"
+                "impersonate": "chrome136"
             }
 
             if proxy_url:
@@ -481,7 +481,7 @@ class TokenManager:
                 "headers": headers,
                 "json": {"invite_code": invite_code},
                 "timeout": 30,
-                "impersonate": "chrome120"  # 使用 chrome120 让库自动处理 UA 等头
+                "impersonate": "chrome136"  # 使用 chrome136 让库自动处理 UA 等头
             }
 
             if proxy_url:
@@ -523,7 +523,7 @@ class TokenManager:
             kwargs = {
                 "headers": headers,
                 "timeout": 30,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:
@@ -617,7 +617,7 @@ class TokenManager:
                     "refresh_token": refresh_token
                 },
                 "timeout": 30,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:

@@ -106,7 +106,7 @@ class SoraClient:
     """Sora API client with proxy support"""
 
     CHATGPT_BASE_URL = "https://chatgpt.com"
-    SENTINEL_FLOW = "sora_2_create_task"
+    SENTINEL_FLOW = "sora_2_create_task__auto"
 
     def __init__(self, proxy_manager: ProxyManager):
         self.proxy_manager = proxy_manager
@@ -325,6 +325,86 @@ class SoraClient:
             )
             raise
 
+    async def _nf_create_browser_fetch(self, browser_manager, token: str, payload: dict,
+                                        sentinel_token: str, token_id: Optional[int] = None) -> Dict[str, Any]:
+        """Make nf/create request using browser-native fetch
+        
+        This executes the request directly inside the browser context,
+        ensuring maximum request authenticity (TLS fingerprint, cookies, etc).
+        
+        Args:
+            browser_manager: BrowserPowManager instance (must be initialized)
+            token: Bearer token
+            payload: Request payload
+            sentinel_token: Sentinel token for POW verification
+            token_id: Token ID for logging
+            
+        Returns:
+            Response dict on success
+            
+        Raises:
+            Exception: With error info
+        """
+        import json as json_mod
+        
+        url = f"{self.base_url}/nf/create"
+        
+        # Parse sentinel token to get device ID
+        sentinel_data = json_mod.loads(sentinel_token)
+        device_id = sentinel_data.get("id", str(uuid4()))
+        
+        headers = {
+            "authorization": f"Bearer {token}",
+            "openai-sentinel-token": sentinel_token,
+            "content-type": "application/json",
+            "oai-language": "en-US",
+            "oai-device-id": device_id,
+        }
+        
+        debug_logger.log_info(f"[BrowserFetch] POST {url} with browser-native fetch")
+        
+        try:
+            result = await browser_manager.fetch(
+                url=url,
+                method="POST",
+                headers=headers,
+                body=payload,
+                timeout=30
+            )
+            
+            # Check for errors
+            if result.get("error"):
+                raise Exception(f"Browser fetch error: {result.get('error')}")
+            
+            status = result.get("status", 0)
+            body_text = result.get("body", "")
+            
+            debug_logger.log_info(f"[BrowserFetch] Response status: {status}")
+            
+            if status not in (200, 201):
+                raise Exception(f"HTTP Error: {status} {body_text}")
+            
+            # Parse JSON response
+            json_body = result.get("json")
+            if json_body is None:
+                json_body = json_mod.loads(body_text) if body_text else {}
+            
+            # Convert list to dict if needed (nodriver serialization quirk)
+            if isinstance(json_body, list):
+                json_body = browser_manager._convert_list_to_dict(json_body)
+            
+            return json_body
+            
+        except Exception as e:
+            error_str = str(e)
+            debug_logger.log_error(
+                error_message=f"nf/create browser fetch failed: {error_str}",
+                status_code=0,
+                response_text=error_str,
+                source="Server"
+            )
+            raise
+
     @staticmethod
     def _post_text_sync(url: str, headers: dict, body: str, timeout: int, proxy: Optional[str]) -> Dict[str, Any]:
         data = body.encode("utf-8")
@@ -385,7 +465,7 @@ class SoraClient:
         }
 
         try:
-            async with AsyncSession(impersonate="chrome131") as session:
+            async with AsyncSession(impersonate="chrome136") as session:
                 response = await session.post(
                     url,
                     headers=headers,
@@ -518,7 +598,7 @@ class SoraClient:
             kwargs = {
                 "headers": headers,
                 "timeout": self.timeout,
-                "impersonate": "chrome"  # 自动生成 User-Agent 和浏览器指纹
+                "impersonate": "chrome136"  # 自动生成 User-Agent 和浏览器指纹
             }
 
             if proxy_url:
@@ -763,16 +843,38 @@ class SoraClient:
             debug_logger.log_info("[Warning] Browser POW failed, falling back to manual POW")
             sentinel_token, user_agent = await self._generate_sentinel_token(token)
 
+        # Determine which request method to use
+        use_browser_fetch = (
+            config.browser_native_fetch_enabled and 
+            NODRIVER_AVAILABLE and 
+            browser_manager and 
+            browser_manager.is_initialized
+        )
+        
+        if use_browser_fetch:
+            debug_logger.log_info("[BrowserFetch] Using browser-native fetch for nf/create")
+        else:
+            debug_logger.log_info("[UrlLib] Using urllib for nf/create")
+
+        # Helper function to execute request with chosen method
+        async def execute_nf_create():
+            if use_browser_fetch:
+                return await self._nf_create_browser_fetch(browser_manager, token, json_data, sentinel_token, token_id)
+            else:
+                return await self._nf_create_urllib(token, json_data, sentinel_token, proxy_url, token_id, user_agent, cf_clearance)
+
         # First attempt with acquired token
         try:
-            result = await self._nf_create_urllib(token, json_data, sentinel_token, proxy_url, token_id, user_agent, cf_clearance)
+            result = await execute_nf_create()
             return result["id"]
         except Exception as e:
             error_str = str(e)
             
             # Check if it's a sentinel token invalid error (need new POW, not reinitialize)
-            if ("sentinel" in error_str.lower() or "invalid" in error_str.lower()) and "400" in error_str:
-                debug_logger.log_info("[Sentinel] Got 400 error with invalid sentinel, getting new POW token...")
+            # Only match specific sentinel-related errors, NOT generic "invalid_request_error"
+            is_sentinel_error = "sentinel" in error_str.lower() or "openai-sentinel-token" in error_str.lower()
+            if is_sentinel_error and "400" in error_str:
+                debug_logger.log_info("[Sentinel] Got 400 error with invalid sentinel token, getting new POW token...")
                 
                 # Just get new POW token, don't reinitialize browser
                 if NODRIVER_AVAILABLE:
@@ -787,7 +889,7 @@ class SoraClient:
                     sentinel_token, user_agent = await self._generate_sentinel_token(token)
                 
                 # Retry with fresh token
-                result = await self._nf_create_urllib(token, json_data, sentinel_token, proxy_url, token_id, user_agent, cf_clearance)
+                result = await execute_nf_create()
                 return result["id"]
             
             # Check for 403 CF challenge failure
@@ -802,7 +904,7 @@ class SoraClient:
                         cf_clearance = browser_manager.cf_clearance
                         
                         if sentinel_token:
-                            result = await self._nf_create_urllib(token, json_data, sentinel_token, proxy_url, token_id, user_agent, cf_clearance)
+                            result = await execute_nf_create()
                             return result["id"]
             
             # For other errors, just re-raise
@@ -875,7 +977,7 @@ class SoraClient:
             kwargs = {
                 "headers": headers,
                 "timeout": self.timeout,
-                "impersonate": "chrome"
+                "impersonate": "chrome136"
             }
 
             if proxy_url:
@@ -950,7 +1052,7 @@ class SoraClient:
         kwargs = {
             "json": json_data,
             "timeout": 30,
-            "impersonate": "chrome"
+            "impersonate": "chrome136"
         }
 
         if proxy_url:
@@ -1070,7 +1172,7 @@ class SoraClient:
 
         kwargs = {
             "timeout": self.timeout,
-            "impersonate": "chrome"
+            "impersonate": "chrome136"
         }
 
         if proxy_url:
@@ -1173,7 +1275,7 @@ class SoraClient:
             kwargs = {
                 "headers": headers,
                 "timeout": self.timeout,
-                "impersonate": "chrome"
+                "impersonate": "chrome136"
             }
 
             if proxy_url:

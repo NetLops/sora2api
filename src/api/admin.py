@@ -967,7 +967,7 @@ async def test_proxy_config(
             response = await session.get(
                 test_url,
                 timeout=15,
-                impersonate="chrome",
+                impersonate="chrome136",
                 proxy=config_obj.proxy_url
             )
         status_code = response.status_code

@@ -378,7 +378,7 @@ class GenerationHandler:
 
         kwargs = {
             "timeout": 30,
-            "impersonate": "chrome"
+            "impersonate": "chrome136"
         }
 
         if proxy_url:
